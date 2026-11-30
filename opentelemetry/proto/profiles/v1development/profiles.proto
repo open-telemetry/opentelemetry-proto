@@ -42,7 +42,6 @@ option java_outer_classname = "ProfilesProto";
 option go_package = "go.opentelemetry.io/proto/otlp/profiles/v1development";
 
 // Current OTLP Profiles development version: 2.
-//   History: 1->2 : #786 adds OriginalPayload, see changelog for more detail.
 //
 // Increment this value by one for each incompatible Profiles schema change.
 // See docs/specification.md#profiles-development-version.
@@ -206,7 +205,7 @@ message ProfilesDictionary {
 
   // Where the OpenTelemetry data is a conversion of some other format (e.g. pprof, JFR)
   // the original source(s) may be included for reference, particularly if the conversion may be lossy.
-  // original_payload_table[0] MUST be the zero value (OriginalPayload{}).
+  // original_payload_table[0] MUST be the zero value (OriginalPayload{}) and present.
   //
   // [Since v1.12.0]
   repeated OriginalPayload original_payload_table = 8;
@@ -412,6 +411,7 @@ message Profile {
   // These are replaced by original_payload_indices.
   // [Since v1.12.0]
   reserved 9, 10; // do not reuse.
+  reserved "original_payload_format", "original_payload"; // do not reuse.
 
   // References to attributes in attribute_table. [optional]
   //
