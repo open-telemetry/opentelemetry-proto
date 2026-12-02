@@ -6,6 +6,10 @@ The full list of changes can be found in the compare view for the respective rel
 
 ### Added
 
+- profiles: more efficient and flexible original_payload handling. [#786](https://github.com/open-telemetry/opentelemetry-proto/pull/786)
+  This is a breaking change to OTLP Profiles development version 1. Introduce OriginalPayload, a new message that carries profile data captured in a non-OpenTelemetry format. Add a dictionary field for this type. Remove the Profile fields that carried this information directly and indirect through the dictionary instead, which saves space.
+  Receivers need to take note when upgrading. Profiles now carry version metadata, see [#857](https://github.com/open-telemetry/opentelemetry-proto/pull/857)
+
 - profiles: add temporary OTLP Profiles development version metadata. [#857](https://github.com/open-telemetry/opentelemetry-proto/pull/857)
 - trace: add span type. [#884](https://github.com/open-telemetry/opentelemetry-proto/pull/884)
 
@@ -16,6 +20,8 @@ The full list of changes can be found in the compare view for the respective rel
 ### Fixed
 
 ### Removed
+
+- profiles: Profile.original_payload and Profile.original_payload_format are no longer used, see [#786](https://github.com/open-telemetry/opentelemetry-proto/pull/786) above.
 
 ## 1.11.1 - 2026-09-25
 
