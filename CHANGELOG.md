@@ -6,17 +6,28 @@ The full list of changes can be found in the compare view for the respective rel
 
 ### Added
 
+### Changed
+
+### Fixed
+
+### Removed
+
+## 1.12.0 - 2026-12-03
+
+### Added
+
 - profiles: add temporary OTLP Profiles development version metadata. [#857](https://github.com/open-telemetry/opentelemetry-proto/pull/857)
 - trace: add span type. [#884](https://github.com/open-telemetry/opentelemetry-proto/pull/884)
 
 ### Changed
 
 - profiles: clarify that `Profile.time_unix_nano` is the start time of the profile. [#892](https://github.com/open-telemetry/opentelemetry-proto/pull/892)
+- common: clarify the "unset" semantics for the `key` and `key_strindex` fields. [#873](https://github.com/open-telemetry/opentelemetry-proto/pull/873)
 - docs: treat HTTP 408 Request Timeout as retryable in OTLP/HTTP. [#891](https://github.com/open-telemetry/opentelemetry-proto/pull/891)
 
 ### Fixed
 
-### Removed
+- profiles: fix `Stack` location table example and field references in comments. [#896](https://github.com/open-telemetry/opentelemetry-proto/pull/896)
 
 ## 1.11.1 - 2026-09-25
 
