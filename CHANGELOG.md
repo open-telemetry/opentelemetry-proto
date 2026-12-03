@@ -12,7 +12,7 @@ The full list of changes can be found in the compare view for the respective rel
 
 ### Removed
 
-## 1.12.0 - 2026-12-03
+## 1.12.0 - 2026-12-04
 
 ### Added
 
