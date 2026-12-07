@@ -29,9 +29,10 @@ option go_package = "go.opentelemetry.io/proto/otlp/policies/v1development";
 //
 // The matchers set the granularity. When every matcher selects a metric-level
 // target, that is descriptor_field, resource_attribute, scope_attribute, or
-// scope_field, the action applies to the whole metric stream. When any matcher
-// selects datapoint_attribute, the action applies to each data point on its
-// own, so a drop prunes the matching data points and leaves the rest.
+// scope_field, the action applies to every data point of the metric stream.
+// When any matcher selects datapoint_attribute, the action applies to each data
+// point on its own, so a drop prunes the matching data points and leaves the
+// rest.
 //
 // A consumer that prunes every data point of a metric stream MUST also drop
 // the empty metric, and MUST drop a ScopeMetrics or a ResourceMetrics that the
@@ -39,7 +40,12 @@ option go_package = "go.opentelemetry.io/proto/otlp/policies/v1development";
 //
 // A metric that no filter policy matches passes through. When several filter
 // policies match one metric or one data point, ACTION_KEEP overrides
-// ACTION_DROP.
+// ACTION_DROP. An instrument-level policy applies to every data point of the
+// stream, so precedence resolves per data point across instrument-level and
+// data-point-level policies: a data-point-level ACTION_KEEP retains the data
+// points it matches even when an instrument-level ACTION_DROP matches the
+// stream. When no data-point-level ACTION_KEEP policy can match a stream, a
+// consumer MAY drop the entire stream at the instrument level.
 //
 // Status: [Development]
 //

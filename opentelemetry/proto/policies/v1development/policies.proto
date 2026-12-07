@@ -42,7 +42,8 @@ message Policy {
   // The identifier of the policy, unique within its configuration scope.
   //
   // A policy with an empty id is invalid. When more than one policy in a
-  // PolicySet shares an id, every policy with that id is invalid.
+  // PolicySet shares an id, every policy with that id is invalid, whatever the
+  // value of enabled.
   //
   // [Since next]
   string id = 1;
@@ -115,9 +116,10 @@ message Policy {
 // LogTransformPolicy evaluation, operations across matching policies run in
 // ascending lexicographical (UTF-8 byte) order of Policy.id.
 //
-// Every Policy.id in a set MUST be unique. A consumer MUST reject every policy
-// that shares a duplicated id, not only the later occurrences, so that the
-// outcome does not depend on the order of the list.
+// Every Policy.id in a set MUST be unique, including the ids of disabled
+// policies. A consumer MUST reject every policy that shares a duplicated id,
+// not only the later occurrences, so that the outcome does not depend on the
+// order of the list.
 //
 // Status: [Development]
 //

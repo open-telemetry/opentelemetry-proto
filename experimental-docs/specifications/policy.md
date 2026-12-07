@@ -268,11 +268,10 @@ A matcher MUST set exactly one predicate.
 
 For an attribute, the target is present when the key exists. For a first-class
 field that carries no presence information in the OpenTelemetry data model, the
-target is present when the field holds a non-default value. A boolean field that
-is meaningful for every record that carries it, such as
-`METRIC_DESCRIPTOR_FIELD_IS_MONOTONIC`, is the exception: it is present whenever
-the record carries the field, whether the value is `true` or `false`. To test
-for absence, pair `exists` with `negate: true`.
+target is present when the field holds a non-default value, except where a field
+states otherwise (for example, `METRIC_DESCRIPTOR_FIELD_IS_MONOTONIC` is present
+for every Sum whether `true` or `false`, and `SPAN_RECORD_FIELD_KIND` is always
+present). To test for absence, pair `exists` with `negate: true`.
 
 #### **`glob`**
 
@@ -435,14 +434,13 @@ When `body_field` is selected and `LogRecord.body` is not a `KeyValueList` map
 
 `LogRecordField` values:
 
-| Value                              | Read as                                                          |
-| ---------------------------------- | ---------------------------------------------------------------- |
-| `LOG_RECORD_FIELD_BODY`            | The body.                                                        |
-| `LOG_RECORD_FIELD_SEVERITY_TEXT`   | Text, for example `"INFO"`.                                      |
-| `LOG_RECORD_FIELD_SEVERITY_NUMBER` | A number from 1 to 24.                                           |
-| `LOG_RECORD_FIELD_TRACE_ID`        | 32-character lowercase hexadecimal text.                         |
-| `LOG_RECORD_FIELD_SPAN_ID`         | 16-character lowercase hexadecimal text.                         |
-| `LOG_RECORD_FIELD_EVENT_NAME`      | The event name.                                                  |
+| Value                              | Read as                                                                                                                                              |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SPAN_RECORD_FIELD_NAME`           | The span name.                                                                                                                                       |
+| `SPAN_RECORD_FIELD_TRACE_ID`       | 32-character lowercase hexadecimal text.                                                                                                             |
+| `SPAN_RECORD_FIELD_PARENT_SPAN_ID` | 16-character lowercase hexadecimal text. A root span reads the empty text, and `exists` reports false.                                               |
+| `SPAN_RECORD_FIELD_TRACE_STATE`    | The W3C tracestate.                                                                                                                                  |
+| `SPAN_RECORD_FIELD_KIND`           | `"INTERNAL"`, `"SERVER"`, `"CLIENT"`, `"PRODUCER"`, or `"CONSUMER"`. A span with an unset kind reads `"INTERNAL"`, and `exists` always reports true. |
 
 `SEVERITY_NUMBER_UNSPECIFIED` (`0`) MUST be treated as absent for all
 predicates (not just `exists`), so numeric comparisons such as `lt: 9` evaluate
@@ -764,7 +762,10 @@ A consumer MUST follow the
 [OpenTelemetry tracestate handling specification](https://opentelemetry.io/docs/specs/otel/trace/tracestate-handling/#sampling-threshold-value-th)
 so that several stages can sample one trace:
 
-- The consumer MUST encode the threshold in the `th` sub-key of the `ot`
+- For a kept (sampled) span, the consumer MUST encode the threshold in the `th`
+  sub-key of the `ot` tracestate entry. For a dropped span (including
+  `percentage: 0`), the consumer MUST NOT encode `th`, and if it propagates the
+  span context (such as an SDK), MUST remove any `th` sub-key from the `ot`
   tracestate entry.
 - The threshold is a 56-bit value, encoded as 1 to 14 lowercase hexadecimal
   digits with trailing zeros removed. `sampling_precision` sets the digit count.
@@ -910,7 +911,9 @@ A consumer:
 - MUST NOT abort the compilation of the other policies in the same batch.
 - MUST reject every policy that shares a duplicated `id` within a batch, not
   only the second and later occurrences. Keeping the first occurrence would make
-  the outcome depend on the order of the batch on the wire.
+  the outcome depend on the order of the batch on the wire. Uniqueness applies
+  to every policy in the batch regardless of `enabled`: a disabled policy that
+  shares an `id` with an enabled policy makes both invalid.
 - SHOULD collect every validation error for a policy rather than stop at the
   first, so that an operator can correct the whole policy in one pass.
 - SHOULD report each error with its location within the policy, for example

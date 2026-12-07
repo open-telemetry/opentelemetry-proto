@@ -159,7 +159,7 @@ message SpanFieldSelector {
 //
 // These fields carry no presence information in the OpenTelemetry data model.
 // The exists predicate therefore reports true when the field holds a
-// non-default value.
+// non-default value, except where a value states otherwise.
 //
 // Status: [Development]
 //
@@ -203,7 +203,8 @@ enum SpanRecordField {
   // A predicate reads the uppercase name without the "SPAN_KIND_" prefix:
   // "INTERNAL", "SERVER", "CLIENT", "PRODUCER", or "CONSUMER". A span whose
   // kind is unset reads "INTERNAL", which the OpenTelemetry specification
-  // names as the default.
+  // names as the default. The exists predicate always reports true for this
+  // field, including when the kind is unset.
   //
   // [Since next]
   SPAN_RECORD_FIELD_KIND = 5;
