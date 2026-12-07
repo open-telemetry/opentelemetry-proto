@@ -126,7 +126,7 @@ message MetricFieldSelector {
 //
 // These fields carry no presence information in the OpenTelemetry data model.
 // The exists predicate therefore reports true when the field holds a
-// non-default value.
+// non-default value, except where a value states otherwise.
 //
 // Status: [Development]
 //
@@ -171,8 +171,10 @@ enum MetricDescriptorField {
 
   // Whether a Sum is monotonic.
   //
-  // The equals predicate reads the boolean. A metric type other than a Sum
-  // does not match.
+  // The equals predicate reads the boolean. The exists predicate reports true
+  // for every Sum, whether is_monotonic is true or false, and false for every
+  // other metric type. A metric type other than a Sum does not match any
+  // other predicate.
   //
   // [Since next]
   METRIC_DESCRIPTOR_FIELD_IS_MONOTONIC = 6;

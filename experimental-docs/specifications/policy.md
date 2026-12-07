@@ -268,8 +268,11 @@ A matcher MUST set exactly one predicate.
 
 For an attribute, the target is present when the key exists. For a first-class
 field that carries no presence information in the OpenTelemetry data model, the
-target is present when the field holds a non-default value. To test for absence,
-pair `exists` with `negate: true`.
+target is present when the field holds a non-default value. A boolean field that
+is meaningful for every record that carries it, such as
+`METRIC_DESCRIPTOR_FIELD_IS_MONOTONIC`, is the exception: it is present whenever
+the record carries the field, whether the value is `true` or `false`. To test
+for absence, pair `exists` with `negate: true`.
 
 #### **`glob`**
 
@@ -674,14 +677,14 @@ the prune leaves empty.
 
 `MetricDescriptorField` values:
 
-| Value                                             | Read as                                                                                 |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `METRIC_DESCRIPTOR_FIELD_NAME`                    | The metric name.                                                                        |
-| `METRIC_DESCRIPTOR_FIELD_DESCRIPTION`             | The description.                                                                        |
-| `METRIC_DESCRIPTOR_FIELD_UNIT`                    | The unit.                                                                               |
-| `METRIC_DESCRIPTOR_FIELD_TYPE`                    | `"GAUGE"`, `"SUM"`, `"HISTOGRAM"`, `"EXPONENTIAL_HISTOGRAM"`, or `"SUMMARY"`.           |
-| `METRIC_DESCRIPTOR_FIELD_AGGREGATION_TEMPORALITY` | `"DELTA"` or `"CUMULATIVE"`. A type that carries no temporality does not match.         |
-| `METRIC_DESCRIPTOR_FIELD_IS_MONOTONIC`            | A boolean. A type other than a Sum does not match.                                      |
+| Value                                             | Read as                                                                                                     |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `METRIC_DESCRIPTOR_FIELD_NAME`                    | The metric name.                                                                                            |
+| `METRIC_DESCRIPTOR_FIELD_DESCRIPTION`             | The description.                                                                                            |
+| `METRIC_DESCRIPTOR_FIELD_UNIT`                    | The unit.                                                                                                   |
+| `METRIC_DESCRIPTOR_FIELD_TYPE`                    | `"GAUGE"`, `"SUM"`, `"HISTOGRAM"`, `"EXPONENTIAL_HISTOGRAM"`, or `"SUMMARY"`.                               |
+| `METRIC_DESCRIPTOR_FIELD_AGGREGATION_TEMPORALITY` | `"DELTA"` or `"CUMULATIVE"`. A type that carries no temporality does not match.                             |
+| `METRIC_DESCRIPTOR_FIELD_IS_MONOTONIC`            | A boolean. `exists` is true for every Sum and false for every other type, which matches no other predicate. |
 
 ## Span Sampling Policy
 
@@ -720,10 +723,13 @@ names a span no longer in the stream. A consumer SHOULD document this effect.
 
 `SpanSamplingPolicy` restricts its selectors to fields available at span
 creation (head) so SDKs can evaluate it at `StartSpan` and propagate the
-updated `tracestate` to downstream spans. Post-creation enforcement (such as in a
+updated `tracestate` to downstream spans. The span id is not one of them: the
+[SDK sampler](https://opentelemetry.io/docs/specs/otel/trace/sdk/#shouldsample)
+runs before the span id is generated and does not receive it, so
+`SpanRecordField` has no span id value. Post-creation enforcement (such as in a
 Collector) cannot propagate downstream and may leave child spans orphaned;
-post-completion fields (status, events, links) are deferred to
-`SpanFilterPolicy`.
+post-creation fields (span id) and post-completion fields (status, events,
+links) are deferred to `SpanFilterPolicy`.
 
 ### Span Selectors
 
@@ -741,7 +747,6 @@ post-completion fields (status, events, links) are deferred to
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `SPAN_RECORD_FIELD_NAME`           | The span name.                                                                                                     |
 | `SPAN_RECORD_FIELD_TRACE_ID`       | 32-character lowercase hexadecimal text.                                                                           |
-| `SPAN_RECORD_FIELD_SPAN_ID`        | 16-character lowercase hexadecimal text.                                                                           |
 | `SPAN_RECORD_FIELD_PARENT_SPAN_ID` | 16-character lowercase hexadecimal text. A root span reads the empty text, and `exists` reports false.             |
 | `SPAN_RECORD_FIELD_TRACE_STATE`    | The W3C tracestate.                                                                                                |
 | `SPAN_RECORD_FIELD_KIND`           | `"INTERNAL"`, `"SERVER"`, `"CLIENT"`, `"PRODUCER"`, or `"CONSUMER"`. A span with an unset kind reads `"INTERNAL"`. |
@@ -871,7 +876,7 @@ telemetry. A policy is invalid when any of these hold:
 
 | Condition                                                                                                                                                             | Example                                                         |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| The policy `id` is empty or duplicated within a batch.                                                                                                                | `id: ""`                                                        |
+| The policy `id` is empty, or more than one policy in the batch shares it.                                                                                             | `id: ""`                                                        |
 | The policy `definition` is unset.                                                                                                                                     | an empty `definition` oneof                                     |
 | A policy uses a policy type or `custom_policy` `type_url` that the consumer does not support, `custom_policy` cannot be unpacked, or its unpacked payload is invalid. | an unrecognized `custom_policy` `@type`                         |
 | A filter policy has an empty `matches` list.                                                                                                                          | `matches: []` on a filter policy                                |
@@ -903,6 +908,9 @@ A consumer:
   individual unsupported operation (which would partially apply a policy). A
   matcher that fails to compile MUST NOT fall back to a permissive value.
 - MUST NOT abort the compilation of the other policies in the same batch.
+- MUST reject every policy that shares a duplicated `id` within a batch, not
+  only the second and later occurrences. Keeping the first occurrence would make
+  the outcome depend on the order of the batch on the wire.
 - SHOULD collect every validation error for a policy rather than stop at the
   first, so that an operator can correct the whole policy in one pass.
 - SHOULD report each error with its location within the policy, for example
@@ -1410,23 +1418,23 @@ land on its own.
 These features are understood and intentionally absent. None requires a breaking
 change to the types defined here.
 
-| Feature                      | How it returns                                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| Deterministic span filtering | A `SpanFilterPolicy` with an `Action` and post-completion span fields (status, events, links).  |
-| Tail-based trace sampling    | A `TraceSamplingPolicy` operating on a trace.                                                   |
-| Log percentage sampling      | A `LogSamplingPolicy` with a sampling configuration.                                            |
-| Log rate limiting            | A rate configuration on `LogSamplingPolicy`.                                                    |
-| Consistent sampling key      | A selector field on `LogSamplingPolicy`.                                                        |
-| Metric rate adjustment       | A `MetricRatePolicy`, reusing `MetricMatcher`.                                                  |
-| Resource transformation      | A `ResourceTransformPolicy` with optional signal selection.                                     |
-| Metric transformation        | A `MetricTransformPolicy`, reusing `MetricFieldSelector`.                                       |
-| Span transformation          | A `SpanTransformPolicy`, reusing `SpanFieldSelector`.                                           |
-| Span link matching           | A `link_trace_id` variant on `SpanFieldSelector`.                                               |
-| Metric value thresholds      | A data point value target on `MetricFieldSelector`.                                             |
-| Boolean expression trees     | Out of scope. Write several policies for OR semantics.                                          |
-| Self-observability metrics   | Metric and attribute definitions in `semantic-conventions`.                                     |
-| Transport binding            | A separate document per transport.                                                              |
-| Policy provenance timestamps | Control plane metadata, outside the policy schema.                                              |
+| Feature                      | How it returns                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Deterministic span filtering | A `SpanFilterPolicy` with an `Action`, the span id, and post-completion fields (status, events, links). |
+| Tail-based trace sampling    | A `TraceSamplingPolicy` operating on a trace.                                                           |
+| Log percentage sampling      | A `LogSamplingPolicy` with a sampling configuration.                                                    |
+| Log rate limiting            | A rate configuration on `LogSamplingPolicy`.                                                            |
+| Consistent sampling key      | A selector field on `LogSamplingPolicy`.                                                                |
+| Metric rate adjustment       | A `MetricRatePolicy`, reusing `MetricMatcher`.                                                          |
+| Resource transformation      | A `ResourceTransformPolicy` with optional signal selection.                                             |
+| Metric transformation        | A `MetricTransformPolicy`, reusing `MetricFieldSelector`.                                               |
+| Span transformation          | A `SpanTransformPolicy`, reusing `SpanFieldSelector`.                                                   |
+| Span link matching           | A `link_trace_id` variant on `SpanFieldSelector`.                                                       |
+| Metric value thresholds      | A data point value target on `MetricFieldSelector`.                                                     |
+| Boolean expression trees     | Out of scope. Write several policies for OR semantics.                                                  |
+| Self-observability metrics   | Metric and attribute definitions in `semantic-conventions`.                                             |
+| Transport binding            | A separate document per transport.                                                                      |
+| Policy provenance timestamps | Control plane metadata, outside the policy schema.                                                      |
 
 ## References
 
