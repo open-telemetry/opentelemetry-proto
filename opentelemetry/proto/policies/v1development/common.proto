@@ -133,7 +133,8 @@ message Predicate {
     // For an attribute, the target is present when the key exists. For a
     // first-class field that carries no presence information in the
     // OpenTelemetry data model, the target is present when the field holds a
-    // non-default value. Pair exists with negate to test for absence.
+    // non-default value, except where the field states otherwise. Pair exists
+    // with negate to test for absence.
     //
     // [Since next]
     google.protobuf.Empty exists = 1;

@@ -183,14 +183,6 @@ enum SpanRecordField {
   // [Since next]
   SPAN_RECORD_FIELD_TRACE_ID = 2;
 
-  // The span id.
-  //
-  // A predicate reads the canonical 16-character lowercase hexadecimal text,
-  // as the W3C Trace Context specification defines it.
-  //
-  // [Since next]
-  SPAN_RECORD_FIELD_SPAN_ID = 3;
-
   // The parent span id.
   //
   // A root span carries no parent span id, so the exists predicate reports
@@ -199,12 +191,12 @@ enum SpanRecordField {
   // 16-character lowercase hexadecimal text.
   //
   // [Since next]
-  SPAN_RECORD_FIELD_PARENT_SPAN_ID = 4;
+  SPAN_RECORD_FIELD_PARENT_SPAN_ID = 3;
 
   // The W3C tracestate of the span.
   //
   // [Since next]
-  SPAN_RECORD_FIELD_TRACE_STATE = 5;
+  SPAN_RECORD_FIELD_TRACE_STATE = 4;
 
   // The kind of the span.
   //
@@ -214,7 +206,7 @@ enum SpanRecordField {
   // names as the default.
   //
   // [Since next]
-  SPAN_RECORD_FIELD_KIND = 6;
+  SPAN_RECORD_FIELD_KIND = 5;
 }
 
 // SamplingMode states how a consumer reaches a sampling decision.
