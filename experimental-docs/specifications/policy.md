@@ -59,7 +59,7 @@
   * [The `Policy` envelope is mandatory](#the-policy-envelope-is-mandatory)
   * [A typed action, not a polymorphic keep string](#a-typed-action-not-a-polymorphic-keep-string)
   * [Keep overrides drop, most restrictive within sampling](#keep-overrides-drop-most-restrictive-within-sampling)
-  * [Traces carry sampling only](#traces-carry-sampling-only)
+  * [Initial trace policy: span sampling](#initial-trace-policy-span-sampling)
   * [One shared predicate message](#one-shared-predicate-message)
   * [The target is a message, not an inline oneof](#the-target-is-a-message-not-an-inline-oneof)
   * [The target never carries the expected value](#the-target-never-carries-the-expected-value)
@@ -158,8 +158,8 @@ policy MUST NOT match, keep, drop, sample, or transform any telemetry.
 
 ## Matching
 
-Every policy type carries a `matches` list. A consumer combines the matchers
-with AND: every matcher MUST report true before the policy applies.
+The policy types defined here carry a `matches` list. A consumer combines the
+matchers with AND: every matcher MUST report true before the policy applies.
 
 A filter policy (`LogFilterPolicy`, `MetricFilterPolicy`) MUST carry at least
 one matcher; a consumer MUST reject a filter policy with an empty `matches`
@@ -434,13 +434,14 @@ When `body_field` is selected and `LogRecord.body` is not a `KeyValueList` map
 
 `LogRecordField` values:
 
-| Value                              | Read as                                                                                                                                              |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SPAN_RECORD_FIELD_NAME`           | The span name.                                                                                                                                       |
-| `SPAN_RECORD_FIELD_TRACE_ID`       | 32-character lowercase hexadecimal text.                                                                                                             |
-| `SPAN_RECORD_FIELD_PARENT_SPAN_ID` | 16-character lowercase hexadecimal text. A root span reads the empty text, and `exists` reports false.                                               |
-| `SPAN_RECORD_FIELD_TRACE_STATE`    | The W3C tracestate.                                                                                                                                  |
-| `SPAN_RECORD_FIELD_KIND`           | `"INTERNAL"`, `"SERVER"`, `"CLIENT"`, `"PRODUCER"`, or `"CONSUMER"`. A span with an unset kind reads `"INTERNAL"`, and `exists` always reports true. |
+| Value                              | Read as                                                          |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| `LOG_RECORD_FIELD_BODY`            | The body.                                                        |
+| `LOG_RECORD_FIELD_SEVERITY_TEXT`   | Text, for example `"INFO"`.                                      |
+| `LOG_RECORD_FIELD_SEVERITY_NUMBER` | A number from 1 to 24.                                           |
+| `LOG_RECORD_FIELD_TRACE_ID`        | 32-character lowercase hexadecimal text.                         |
+| `LOG_RECORD_FIELD_SPAN_ID`         | 16-character lowercase hexadecimal text.                         |
+| `LOG_RECORD_FIELD_EVENT_NAME`      | The event name.                                                  |
 
 `SEVERITY_NUMBER_UNSPECIFIED` (`0`) MUST be treated as absent for all
 predicates (not just `exists`), so numeric comparisons such as `lt: 9` evaluate
@@ -741,13 +742,13 @@ links) are deferred to `SpanFilterPolicy`.
 
 `SpanRecordField` values:
 
-| Value                              | Read as                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `SPAN_RECORD_FIELD_NAME`           | The span name.                                                                                                     |
-| `SPAN_RECORD_FIELD_TRACE_ID`       | 32-character lowercase hexadecimal text.                                                                           |
-| `SPAN_RECORD_FIELD_PARENT_SPAN_ID` | 16-character lowercase hexadecimal text. A root span reads the empty text, and `exists` reports false.             |
-| `SPAN_RECORD_FIELD_TRACE_STATE`    | The W3C tracestate.                                                                                                |
-| `SPAN_RECORD_FIELD_KIND`           | `"INTERNAL"`, `"SERVER"`, `"CLIENT"`, `"PRODUCER"`, or `"CONSUMER"`. A span with an unset kind reads `"INTERNAL"`. |
+| Value                              | Read as                                                                                                                                              |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SPAN_RECORD_FIELD_NAME`           | The span name.                                                                                                                                       |
+| `SPAN_RECORD_FIELD_TRACE_ID`       | 32-character lowercase hexadecimal text.                                                                                                             |
+| `SPAN_RECORD_FIELD_PARENT_SPAN_ID` | 16-character lowercase hexadecimal text. A root span reads the empty text, and `exists` reports false.                                               |
+| `SPAN_RECORD_FIELD_TRACE_STATE`    | The W3C tracestate.                                                                                                                                  |
+| `SPAN_RECORD_FIELD_KIND`           | `"INTERNAL"`, `"SERVER"`, `"CLIENT"`, `"PRODUCER"`, or `"CONSUMER"`. A span with an unset kind reads `"INTERNAL"`, and `exists` always reports true. |
 
 ### Sampling Modes
 
@@ -775,6 +776,16 @@ so that several stages can sample one trace:
 ## Evaluation Model
 
 ### Stages
+
+> [!NOTE]
+> The stages below describe the policy types defined here. They do not limit
+> where future policy types can run.
+
+A future standard policy type MUST specify what it evaluates, when it runs,
+which inputs are available at that point, and how its decisions interact with
+other applicable policies. For example, a source enablement policy can run
+before a record exists, and an export policy can run after local processing.
+These are separate decisions from sampling or filtering the record.
 
 ```
                  ┌────────┐   ┌────────┐   ┌───────────┐
@@ -1202,11 +1213,11 @@ from a broad cost-control rule. Within sampling, "most restrictive" is the only
 sound rule, because a higher percentage has no meaningful claim over a lower
 one.
 
-### Traces carry sampling only
+### Initial trace policy: span sampling
 
-**Decision.** Traces have one policy type, `SpanSamplingPolicy`. A `percentage`
-of 0 expresses a deterministic drop and a `percentage` of 100 expresses a
-deterministic keep.
+**Decision.** Currently one trace policy type is defined, `SpanSamplingPolicy`.
+A `percentage` of 0 drops matching spans. A `percentage` of 100 does not
+drop spans by itself or override a more restrictive decision.
 
 **Tradeoff.** A span gets no exemption rule. A policy that states 100 percent
 still loses to a policy that states 5 percent, so an author cannot protect a
