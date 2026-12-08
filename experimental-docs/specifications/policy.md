@@ -813,9 +813,15 @@ policies that match one record:
    record.
 3. Otherwise the record continues unchanged.
 
-`ACTION_KEEP` is therefore an exemption, not an allowlist: it retains the
-records it matches and does not prune the records it does not match. To build an
-allowlist, write `ACTION_DROP` with `negate: true` on the matchers.
+`ACTION_KEEP` is an exemption, not an allowlist: it protects matching records
+from `ACTION_DROP` but does not drop records that fail to match.
+
+To keep only records that satisfy all of several conditions (an allowlist), write one
+`ACTION_DROP` policy per condition, with each condition negated. This drops a
+record if any required condition fails, unless an `ACTION_KEEP` policy matches.
+Do not put the negated conditions in a single `ACTION_DROP` policy: its
+matchers are combined with AND, so it would drop records only when every
+required condition fails.
 
 **Sampling stage.** This stage applies to traces. Among the sampling policies
 that match one span, the consumer applies the **most restrictive**

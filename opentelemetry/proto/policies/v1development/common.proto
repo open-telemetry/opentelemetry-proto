@@ -214,7 +214,10 @@ message Predicate {
 //
 // Telemetry passes through when no policy matches it. ACTION_KEEP overrides
 // ACTION_DROP, so a keep policy is an exemption rather than an allowlist. To
-// build an allowlist, write ACTION_DROP with negate set to true.
+// build an allowlist of several required conditions, write one ACTION_DROP
+// policy per condition with that condition negated. A single ACTION_DROP
+// policy with several negated matchers drops a record only when every
+// condition fails, because its matchers are combined with AND.
 //
 // Status: [Development]
 //
