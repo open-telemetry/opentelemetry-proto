@@ -28,10 +28,11 @@ nodes such as collectors and telemetry backends.
 <details>
 <summary>Table of Contents</summary>
 
-<!-- toc -->
+<!-- START doctoc -->
 
 - [Protocol Details](#protocol-details)
   * [OTLP/gRPC](#otlpgrpc)
+    + [OTLP/gRPC Request](#otlpgrpc-request)
     + [OTLP/gRPC Concurrent Requests](#otlpgrpc-concurrent-requests)
     + [OTLP/gRPC Response](#otlpgrpc-response)
       - [Full Success](#full-success)
@@ -48,14 +49,18 @@ nodes such as collectors and telemetry backends.
       - [Full Success](#full-success-1)
       - [Partial Success](#partial-success-1)
       - [Failures](#failures-1)
+      - [Retryable Response Codes](#retryable-response-codes)
       - [Bad Data](#bad-data)
       - [OTLP/HTTP Throttling](#otlphttp-throttling)
       - [All Other Responses](#all-other-responses)
     + [OTLP/HTTP Connection](#otlphttp-connection)
     + [OTLP/HTTP Concurrent Requests](#otlphttp-concurrent-requests)
     + [OTLP/HTTP Default Port](#otlphttp-default-port)
+- [Profiles Development Version](#profiles-development-version)
 - [Implementation Recommendations](#implementation-recommendations)
   * [Multi-Destination Exporting](#multi-destination-exporting)
+  * [Empty Telemetry Envelopes](#empty-telemetry-envelopes)
+  * [UTF-8 String Handling](#utf-8-string-handling)
 - [Known Limitations](#known-limitations)
   * [Request Acknowledgements](#request-acknowledgements)
     + [Duplicate Data](#duplicate-data)
@@ -63,7 +68,7 @@ nodes such as collectors and telemetry backends.
 - [Glossary](#glossary)
 - [References](#references)
 
-<!-- tocstop -->
+<!-- END doctoc -->
 
 </details>
 
@@ -113,6 +118,23 @@ acknowledgements described in this protocol happen between a single
 client/server pair and do not span intermediary nodes in multi-hop delivery
 paths._
 
+#### OTLP/gRPC Request
+
+The server MUST enforce a message size limit when receiving the request,
+including after decompression, to mitigate possible excessive memory usage
+caused by a misconfigured or malicious client sending an oversized request.
+The server implementations typically enforce a default incoming message size
+limit of 4 MiB. However, it is RECOMMENDED to use 64 MiB as the default limit.
+Implementations SHOULD allow this limit to be configured. If the limit is
+exceeded, the gRPC server implementations MUST report a
+`RESOURCE_EXHAUSTED` code as a non-retryable error.
+
+The client SHOULD limit the size of the request message, including before
+compression, to avoid overwhelming the server. It is RECOMMENDED to use 64 MiB
+as the default limit. Implementations SHOULD allow this limit to be configured.
+If the limit is exceeded, the client MUST NOT make the request and SHOULD record
+the fact that the request was discarded.
+
 #### OTLP/gRPC Concurrent Requests
 
 After sending the request the client MAY wait until the response is received
@@ -160,6 +182,28 @@ was not delivered.
 The response MUST be the appropriate message (see below for
 the specific message to use in the [Full Success](#full-success),
 [Partial Success](#partial-success) and [Failure](#failures) cases).
+
+The client MUST enforce a message size limit when receiving the response,
+including after decompression, to mitigate possible excessive memory usage
+caused by a misconfigured or malicious server. gRPC client implementations
+typically enforce a default incoming message size limit of 4 MiB, which is
+acceptable to use. Implementations SHOULD allow this limit to be configured.
+If the limit is exceeded, the client MUST treat the response as a non-retryable
+error. Note that in such scenario, the gRPC client implementations are
+reporting a `RESOURCE_EXHAUSTED` code to the caller.
+
+The server MUST limit the size of the response message, including before
+compression, to avoid overwhelming the client. It is RECOMMENDED to use 4 MiB
+as the default limit. Implementations SHOULD allow this limit to be configured.
+For a [Partial Success](#partial-success) response that would otherwise exceed
+the limit, the server SHOULD reduce the response size without changing response
+semantics if it is possible and practical. To do so, the server MAY decrease the
+verbosity of optional diagnostic fields, such as
+`partial_success.error_message`, or omit optional diagnostic fields. If the
+response still cannot fit within the limit, the server MUST fail the request
+with the `RESOURCE_EXHAUSTED` code as a non-retryable error. After such a
+failure, whether any telemetry data from the request was accepted is
+unspecified.
 
 ##### Full Success
 
@@ -211,14 +255,14 @@ response where the `partial_success` is populated.
 ##### Failures
 
 When the server returns an error, it falls into 2 broad categories:
-retryable and not-retryable:
+retryable and non-retryable:
 
 - Retryable errors indicate that telemetry data processing failed, and the
   client SHOULD record the error and may retry exporting the same data.
   For example, this can happen when the server is temporarily unable to
   process the data.
 
-- Not-retryable errors indicate that telemetry data processing failed, and the
+- Non-retryable errors indicate that telemetry data processing failed, and the
   client MUST NOT retry sending the same telemetry data. The client MUST drop
   the telemetry data.
   For example, this can happen, when the request contains bad data
@@ -226,9 +270,9 @@ retryable and not-retryable:
   SHOULD maintain a counter of such dropped data.
 
 The server SHOULD indicate retryable errors using code
-[Unavailable](https://godoc.org/google.golang.org/grpc/codes) and MAY supply
+[Unavailable](https://pkg.go.dev/google.golang.org/grpc/codes) and MAY supply
 additional
-[details via status](https://godoc.org/google.golang.org/grpc/status#Status.WithDetails)
+[details via status](https://pkg.go.dev/google.golang.org/grpc/internal/status#Status.WithDetails)
 using
 [RetryInfo](https://github.com/googleapis/googleapis/blob/6a8c7914d1b79bd832b5157a09a9332e8cbd16d4/google/rpc/error_details.proto#L40).
 Here is a sample Go code to illustrate:
@@ -243,10 +287,10 @@ Here is a sample Go code to illustrate:
   return st.Err()
 ```
 
-To indicate not-retryable errors, the server is recommended to use code
-[InvalidArgument](https://godoc.org/google.golang.org/grpc/codes) and MAY supply
+To indicate non-retryable errors, the server is recommended to use code
+[InvalidArgument](https://pkg.go.dev/google.golang.org/grpc/codes) and MAY supply
 additional
-[details via status](https://godoc.org/google.golang.org/grpc/status#Status.WithDetails)
+[details via status](https://pkg.go.dev/google.golang.org/grpc/internal/status#Status.WithDetails)
 using
 [BadRequest](https://github.com/googleapis/googleapis/blob/6a8c7914d1b79bd832b5157a09a9332e8cbd16d4/google/rpc/error_details.proto#L119).
 If more appropriate, another gRPC status code may be used. Here is a
@@ -263,10 +307,10 @@ snippet of sample Go code to illustrate:
   return st.Err()
 ```
 
-The server MAY use other gRPC codes to indicate retryable and not-retryable
+The server MAY use other gRPC codes to indicate retryable and non-retryable
 errors if those other gRPC codes are more appropriate for a particular erroneous
 situation. The client SHOULD interpret gRPC status codes as retryable or
-not-retryable according to the following table:
+non-retryable according to the following table:
 
 |gRPC Code|Retryable?|
 |---------|----------|
@@ -294,7 +338,7 @@ explicit instructions about retrying interval.
 The client SHOULD interpret `RESOURCE_EXHAUSTED` code as retryable only if the
 server signals that the recovery from resource exhaustion is possible.
 This is signaled by the server by returning
-[a status](https://godoc.org/google.golang.org/grpc/status#Status.WithDetails) containing
+[a status](https://pkg.go.dev/google.golang.org/grpc/internal/status#Status.WithDetails) containing
 [RetryInfo](https://github.com/googleapis/googleapis/blob/6a8c7914d1b79bd832b5157a09a9332e8cbd16d4/google/rpc/error_details.proto#L40).
 In this case the behavior of the server and the client is exactly as described in
 [OTLP/gRPC Throttling](#otlpgrpc-throttling) section. If no such status is returned,
@@ -309,9 +353,9 @@ client then it SHOULD signal that fact to the client. The client MUST then
 throttle itself to avoid overwhelming the server.
 
 To signal backpressure when using gRPC transport, the server SHOULD return an
-error with code [Unavailable](https://godoc.org/google.golang.org/grpc/codes)
+error with code [Unavailable](https://pkg.go.dev/google.golang.org/grpc/codes)
 and MAY supply additional
-[details via status](https://godoc.org/google.golang.org/grpc/status#Status.WithDetails)
+[details via status](https://pkg.go.dev/google.golang.org/grpc/internal/status#Status.WithDetails)
 using
 [RetryInfo](https://github.com/googleapis/googleapis/blob/6a8c7914d1b79bd832b5157a09a9332e8cbd16d4/google/rpc/error_details.proto#L40)
 or via Trailer [with the gRPC metadata key `grpc-retry-pushback-ms`](https://github.com/grpc/proposal/blob/master/A6-client-retries.md#pushback).
@@ -437,8 +481,10 @@ for mapping between Protobuf and JSON, with the following deviations from that m
 
 Note that according to [Protobuf specs](
 https://developers.google.com/protocol-buffers/docs/proto3#json) 64-bit integer
-numbers in JSON-encoded payloads are encoded as decimal strings, and either
-numbers or strings are accepted when decoding.
+numbers (`int64`, `sint64`, `uint64`, `fixed64`, `sfixed64`) in JSON-encoded
+payloads are encoded as decimal strings, and either numbers or strings are accepted
+when decoding. This also applies to timestamp fields (such as `timeUnixNano`,
+`startTimeUnixNano`, `endTimeUnixNano`, and `observedTimeUnixNano`) that are defined as `fixed64`.
 
 The client and the server MUST set "Content-Type: application/json" request and
 response headers when sending JSON Protobuf encoded payload.
@@ -473,11 +519,43 @@ The client MAY gzip the content and in that case MUST include
 Non-default URL paths for requests MAY be configured on the client and server
 sides.
 
+The server MUST limit the size of the request body when parsing it, including
+after decompression, to mitigate possible excessive memory usage caused by a
+misconfigured or malicious client sending an oversized request. It is
+RECOMMENDED to use 64 MiB as the default limit. Implementations SHOULD allow
+this limit to be configured. If the limit is exceeded, the server MUST respond
+with `HTTP 413 Content Too Large`.
+
+The client SHOULD limit the size of the request body, including before
+compression, to avoid overwhelming the server. It is RECOMMENDED to use 64 MiB
+as the default limit. Implementations SHOULD allow this limit to be configured.
+If the limit is exceeded, the client MUST NOT make the request and SHOULD record
+the fact that the request was discarded.
+
 #### OTLP/HTTP Response
 
 The response body MUST be the appropriate serialized Protobuf message (see
 below for the specific message to use in the [Full Success](#full-success-1),
 [Partial Success](#partial-success-1) and [Failure](#failures-1) cases).
+
+The client MUST limit the size of the response body when parsing it, including
+after decompression, to mitigate possible excessive memory usage caused by a
+misconfigured or malicious server. It is RECOMMENDED to use 4 MiB
+as the default limit. Implementations SHOULD allow this limit to be configured.
+If the limit is exceeded, the client MUST treat the response as a non-retryable
+error and SHOULD record the fact that the response was discarded.
+
+The server MUST limit the size of the response body, including before
+compression, to avoid overwhelming the client. It is RECOMMENDED to use 4 MiB
+as the default limit. Implementations SHOULD allow this limit to be configured.
+For a [Partial Success](#partial-success-1) response that would otherwise exceed
+the limit, the server SHOULD reduce the response size without changing response
+semantics if it is possible and practical. To do so, the server MAY decrease the
+verbosity of optional diagnostic fields, such as
+`partial_success.error_message`, or omit optional diagnostic fields. If the
+response still cannot fit within the limit, the server MUST fail the request
+with `HTTP 500 Internal Server Error`. After such a failure, whether any
+telemetry data from the request was accepted is unspecified.
 
 The server MUST set "Content-Type: application/x-protobuf" header if the
 response body is binary-encoded Protobuf payload. The server MUST set
@@ -544,7 +622,7 @@ specific failure cases and HTTP status codes that should be used.
 
 The response body for all `HTTP 4xx` and `HTTP 5xx` responses MUST be a
 Protobuf-encoded
-[Status](https://godoc.org/google.golang.org/genproto/googleapis/rpc/status#Status)
+[Status](https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc/status#Status)
 message that describes the problem.
 
 This specification does not use `Status.code` field and the server MAY omit
@@ -558,8 +636,8 @@ The server MAY include `Status.details` field with additional details. Read
 below about what this field can contain in each specific failure case.
 
 The server SHOULD use HTTP response status codes to indicate
-retryable and not-retryable errors for a particular erroneous situation. The
-client SHOULD honour HTTP response status codes as retryable or not-retryable.
+retryable and non-retryable errors for a particular erroneous situation. The
+client SHOULD honour HTTP response status codes as retryable or non-retryable.
 
 ##### Retryable Response Codes
 
@@ -569,6 +647,7 @@ All other `4xx` or `5xx` response status codes MUST NOT be retried.
 
 |HTTP response status code|
 |---------|
+|408 Request Timeout|
 |429 Too Many Requests|
 |502 Bad Gateway|
 |503 Service Unavailable|
@@ -591,11 +670,13 @@ response.
 If the server receives more requests than the client is allowed or the server is
 overloaded, the server SHOULD respond with `HTTP 429 Too Many Requests` or
 `HTTP 503 Service Unavailable` and MAY include
-["Retry-After"](https://tools.ietf.org/html/rfc7231#section-7.1.3) header with a
-recommended time interval in seconds to wait before retrying.
+["Retry-After"](https://tools.ietf.org/html/rfc7231#section-7.1.3) header to
+indicate how long the client ought to wait before retrying. Note that the value
+can be either an HTTP-date or a number of seconds to delay after the response is
+received.
 
-The client SHOULD honour the waiting interval specified in the "Retry-After"
-header if it is present. If the client receives a retryable error code (see
+The client SHOULD honour the value specified in the "Retry-After" header if it is
+present. If the client receives a retryable error code (see
 [table above](#retryable-response-codes)) and the "Retry-After" header is
 not present in the response, then the client SHOULD implement an exponential backoff
 strategy between retries.
@@ -636,6 +717,85 @@ connections SHOULD be configurable.
 
 The default network port for OTLP/HTTP is 4318.
 
+## Profiles Development Version
+
+The Profiles signal uses the `v1development` package and service while
+incompatible changes to its Protobuf schema remain possible. The Profiles
+development version identifies the formats of an Export request and its
+corresponding response. Clients carry this version in request metadata
+so a server can identify the request format before deserializing it.
+
+For background and design tradeoffs, see
+[Versioning OTLP Profiles](https://github.com/open-telemetry/sig-profiling/blob/2b1781f8d2d67427b6accbe108946a2786097ad4/docs/versioning-otlp-profiles.md).
+
+This mechanism applies only to the
+`opentelemetry.proto.collector.profiles.v1development.ProfilesService` service
+and OTLP/HTTP endpoints serving `v1development` Profiles Export requests,
+including the default `/v1development/profiles` path and configured non-default
+paths. The version is carried as:
+
+* `otlp-profiles-development-version` request metadata for OTLP/gRPC.
+* The `OTLP-Profiles-Development-Version` request header for OTLP/HTTP.
+
+The version value MUST be a positive base-10 integer without leading zeros.
+Version `1` is the first Profiles development version. The current version is
+documented in
+[`profiles.proto`](../opentelemetry/proto/profiles/v1development/profiles.proto).
+
+For each incompatible Profiles schema change, the development version documented
+in [`profiles.proto`](../opentelemetry/proto/profiles/v1development/profiles.proto)
+MUST be incremented by one. A schema change is incompatible if it breaks wire
+compatibility or prevents correct interpretation of requests or responses
+exchanged between implementations using the existing and changed schemas.
+Compatible changes MUST retain the current version.
+Between `opentelemetry-proto` releases, the development version may increase
+by more than one, and gaps in the version sequence may occur.
+
+A client using development version `1` MAY omit the metadata; a client using any
+later version MUST send it. When sent, the metadata MUST contain exactly one value
+corresponding to the request format it serializes and the response format it
+expects. The value applies to the entire Export request and its corresponding
+response.
+
+When returning an `ExportProfilesServiceResponse`, the server MUST use a response
+format compatible with the development version identified in the request.
+
+An intermediary that forwards an Export request without decoding and re-encoding
+its payload MUST preserve the Profiles development version metadata. If the
+metadata is removed, a request using a later version will be treated as version
+`1` and may be rejected or decoded incorrectly.
+
+An intermediary that decodes and re-encodes Profiles data, such as the OpenTelemetry
+Collector, acts as a server when receiving requests and as a client when exporting
+them. It validates the incoming version before deserialization and uses the version
+corresponding to the request format it serializes and the response format it
+expects when exporting. It does not need to preserve incoming version metadata
+through its pipeline.
+
+A server MAY support one or more Profiles development versions. It MUST handle
+the metadata as follows:
+
+| Request metadata | Server behavior |
+| --- | --- |
+| Absent | Treat the request as version `1` |
+| Exactly one well-formed value | Use the value as the request version |
+| Malformed or repeated value | Reject the request before deserializing it |
+
+If the identified version is unsupported, the server MUST reject the request
+before deserializing it. A server MUST NOT substitute a different version or
+partially process an unsupported request. Rejections required by this section
+MUST use `INVALID_ARGUMENT` for OTLP/gRPC or `HTTP 400 Bad Request` for
+OTLP/HTTP. These rejections are non-retryable. The client MUST NOT retry sending
+the same telemetry data and MUST drop it.
+
+Servers that predate this mechanism may ignore the metadata and attempt to
+process a request using an incompatible schema.
+
+The Profiles development version metadata MUST be removed when switching from
+`v1development` to `v1`. The `v1` package and service are introduced at
+[Release Candidate](https://github.com/open-telemetry/opentelemetry-specification/blob/main/oteps/0232-maturity-of-otel.md#release-candidate).
+Clients and servers MUST NOT use this metadata with the `v1` Profiles service.
+
 ## Implementation Recommendations
 
 ### Multi-Destination Exporting
@@ -669,6 +829,33 @@ implementations. Given that, senders SHOULD NOT create empty envelopes (OTLP
 payloads that contain zero spans, zero metric points or zero log records),
 receivers MAY ignore empty envelopes, and implementations that receive and send
 (forward) OTLP payloads MAY drop empty envelopes.
+
+### UTF-8 String Handling
+
+While, by specification, all protocol buffer implementations are required to
+send UTF-8 or ASCII-7 strings, in practice many implementations allow native
+byte strings and perform no validation prior to serialization, and sometimes
+deserialization.
+
+This is because validating UTF-8 can be relatively expensive (e.g. requires
+iterating through all bytes, even for an intermediary server, requires
+deserializing the entirety of the protobuf when otherwise just looking at
+outer headers may be acceptable). Many implementations view the correctness
+benefit not worth the performance hit.
+
+Consequently:
+
+* Encoders SHOULD ensure `string` fields contain valid UTF-8. Producing
+  invalid UTF-8 is not specification compliant and is considered a bug within
+  OpenTelemetry.
+* Decoders SHOULD be prepared to receive non-compliant strings from permissive
+  runtimes and SHOULD replace invalid UTF-8 sequences (code units) with the
+  Unicode replacement character (`U+FFFD`).
+* Intermediary nodes (such as the OpenTelemetry Collector) are not required
+  to perform in-line UTF-8 validation on `string` fields and MAY pass them
+  through without inspection.
+* Intermediary components MAY provide optional, configurable validation or
+  sanitization.
 
 ## Known Limitations
 

@@ -1,8 +1,135 @@
 # Changelog
 
+The full list of changes can be found in the compare view for the respective release at <https://github.com/open-telemetry/opentelemetry-proto/releases>.
+
 ## Unreleased
 
-The full list of changes can be found in the compare view for the respective release at <https://github.com/open-telemetry/opentelemetry-proto/releases>.
+### Added
+
+### Changed
+
+### Fixed
+
+### Removed
+
+## 1.12.0 - 2026-12-04
+
+### Added
+
+- profiles: add temporary OTLP Profiles development version metadata. [#857](https://github.com/open-telemetry/opentelemetry-proto/pull/857)
+- trace: add span type. [#884](https://github.com/open-telemetry/opentelemetry-proto/pull/884)
+
+### Changed
+
+- profiles: clarify that `Profile.time_unix_nano` is the start time of the profile. [#892](https://github.com/open-telemetry/opentelemetry-proto/pull/892)
+- common: clarify the "unset" semantics for the `key` and `key_strindex` fields. [#873](https://github.com/open-telemetry/opentelemetry-proto/pull/873)
+- docs: treat HTTP 408 Request Timeout as retryable in OTLP/HTTP. [#891](https://github.com/open-telemetry/opentelemetry-proto/pull/891)
+
+### Fixed
+
+- profiles: fix `Stack` location table example and field references in comments. [#896](https://github.com/open-telemetry/opentelemetry-proto/pull/896)
+
+## 1.11.1 - 2026-09-25
+
+### Changed
+
+- docs: clarify UTF-8 handling requirements. [#845](https://github.com/open-telemetry/opentelemetry-proto/pull/845)
+- examples: update attribute examples to use the latest semantic conventions. [#853](https://github.com/open-telemetry/opentelemetry-proto/pull/853)
+- all: document the version in which every protobuf field was introduced and require `since <version>` comments for new fields. [#854](https://github.com/open-telemetry/opentelemetry-proto/pull/854)
+
+### Fixed
+
+- openapi: Update OpenAPI generation to use integer-based enums. [#841](https://github.com/open-telemetry/opentelemetry-proto/pull/841)
+- docs: clarify that OTLP JSON timestamps are integer values and not RFC 3339 strings. [#855](https://github.com/open-telemetry/opentelemetry-proto/pull/855)
+
+## 1.11.0 - 2026-07-21
+
+### Added
+
+- docs: add request size limitation for HTTP body and gRPC messages. [#782](https://github.com/open-telemetry/opentelemetry-proto/pull/782)
+- docs: add response size limitation for HTTP body and gRPC messages. [#781](https://github.com/open-telemetry/opentelemetry-proto/pull/781), [#800](https://github.com/open-telemetry/opentelemetry-proto/pull/800), [#801](https://github.com/open-telemetry/opentelemetry-proto/pull/801), [#802](https://github.com/open-telemetry/opentelemetry-proto/pull/802)
+- processcontext: add `ProcessContext` message described in [OTEP 4719](https://github.com/open-telemetry/opentelemetry-specification/blob/main/oteps/profiles/4719-process-ctx.md). [#783](https://github.com/open-telemetry/opentelemetry-proto/pull/783)
+
+### Fixed
+
+- docs: clarify that `Retry-After` header value can be an HTTP-date. [#806](https://github.com/open-telemetry/opentelemetry-proto/pull/806)
+
+## 1.10.0 - 2026-03-09
+
+### Added
+
+- profiles: introduce reference based attributes [#733](https://github.com/open-telemetry/opentelemetry-proto/pull/733)
+
+### Changed
+
+- docs: Add more clarity to experiments. [#771](https://github.com/open-telemetry/opentelemetry-proto/pull/771)
+- profiles: clarify Sample message usage guidance docs. [#742](https://github.com/open-telemetry/opentelemetry-proto/pull/742)
+- profiles: improve Sample message clarity and usage documentation. [#724](https://github.com/open-telemetry/opentelemetry-proto/pull/724)
+- profiles: clarify the profile and sample timestamps relationship. [#744](https://github.com/open-telemetry/opentelemetry-proto/pull/744)
+- common: rename ref suffix to strindex [#768](https://github.com/open-telemetry/opentelemetry-proto/pull/768)
+
+### Fixed
+
+- examples: Represent uint64 and fixed64 fields as strings in metrics.json. [#748](https://github.com/open-telemetry/opentelemetry-proto/pull/748)
+- logs: `SEVERITY_NUMBER_UNSPECIFIED` can be used as the `severity_number` field is optional. [#736](https://github.com/open-telemetry/opentelemetry-proto/pull/736)
+
+## 1.9.0 - 2025-10-31
+
+### Added
+
+- profiles: drop field profile.comment_strindices. [#729](https://github.com/open-telemetry/opentelemetry-proto/pull/729)
+- profiles: clarify the original payload field comments. [#722](https://github.com/open-telemetry/opentelemetry-proto/pull/722)
+- profiles: add a note about cardinality implications for attribute values. [#713](https://github.com/open-telemetry/opentelemetry-proto/pull/713)
+
+### Changed
+
+- profiles: clarify dictionary guidelines: duplicates and other restrictions. [#732](https://github.com/open-telemetry/opentelemetry-proto/pull/732)
+- profiles: clarify the original payload field comments. [#722](https://github.com/open-telemetry/opentelemetry-proto/pull/722)
+- profiles: rename line -> lines and sample -> samples since they are repeated fields. [#712](https://github.com/open-telemetry/opentelemetry-proto/pull/712)
+- profiles: document more explicitly the dictionary zero element requirement. [#711](https://github.com/open-telemetry/opentelemetry-proto/pull/711)
+- all: drop attribute values restrictions. [#707](https://github.com/open-telemetry/opentelemetry-proto/pull/707)<br>
+  ⚠️ **IMPORTANT**: OTLP consumers are expected to accept attribute values that were previously considered invalid.
+  All attributes can now contain:
+  - empty values,
+  - bytes values,
+  - array values different than array of string values, bool values, int values, double values,
+  - kvlist values.
+
+### Fixed
+
+- all: fix schema_url comments to include scope field coverage. [#727](https://github.com/open-telemetry/opentelemetry-proto/pull/727)
+- all: add missing field comments. [#717](https://github.com/open-telemetry/opentelemetry-proto/pull/717)
+
+### Removed
+
+- profiles: drop field profile.comment_strindices. [#729](https://github.com/open-telemetry/opentelemetry-proto/pull/729)
+- profiles: remove aggregation temporality enum and field. [#710](https://github.com/open-telemetry/opentelemetry-proto/pull/710)
+
+## 1.8.0 - 2025-09-02
+
+### Changed
+
+- profiles: drop gzip requirement. [#661](https://github.com/open-telemetry/opentelemetry-proto/pull/661)
+- profiles: avoid `optional` keyword usage. [#659](https://github.com/open-telemetry/opentelemetry-proto/pull/659)
+- profiles: make `profile_id` optional. [#665](https://github.com/open-telemetry/opentelemetry-proto/pull/665)
+- profiles: use single `Profile.sample_type` and clarify use of timestamps. [#649](https://github.com/open-telemetry/opentelemetry-proto/pull/649)
+- all: add notes about the attribute values restrictions. [#683](https://github.com/open-telemetry/opentelemetry-proto/pull/683)<br>
+  ⚠️ **IMPORTANT**: These restrictions can be dropped in a future minor release.
+- profiles: clarify usage of the zero value as the first element of tables in `ProfilesDictionary`. [#688](https://github.com/open-telemetry/opentelemetry-proto/pull/688), [#698](https://github.com/open-telemetry/opentelemetry-proto/pull/698)
+- profiles: unsigned `time_nanos` and `duration_nanos` in `Profile`. [#692](https://github.com/open-telemetry/opentelemetry-proto/pull/692)
+- profiles: improve attribute encoding in `ProfilesDictionary`. [#672](https://github.com/open-telemetry/opentelemetry-proto/pull/672)
+- profiles: simplify profile stack trace representation. [#708](https://github.com/open-telemetry/opentelemetry-proto/pull/708)
+
+### Fixed
+
+- examples: fix OTLP JSON Event example body. [#666](https://github.com/open-telemetry/opentelemetry-proto/pull/666)
+- docs: minor specification fixes around `UNAVAILABLE` and `RetryInfo`. [#669](https://github.com/open-telemetry/opentelemetry-proto/pull/669)
+
+### Removed
+
+- profiles: remove `default_sample_type`. [#679](https://github.com/open-telemetry/opentelemetry-proto/pull/679)
+- profiles: remove `has_*` debug info fields, they are moving to attributes. [#595](https://github.com/open-telemetry/opentelemetry-proto/pull/595)
+- profiles: remove `Location.is_folded`. [#690](https://github.com/open-telemetry/opentelemetry-proto/pull/690)
 
 ## 1.7.0 - 2025-05-19
 
