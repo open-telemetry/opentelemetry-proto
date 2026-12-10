@@ -41,10 +41,34 @@ option java_package = "io.opentelemetry.proto.profiles.v1development";
 option java_outer_classname = "ProfilesProto";
 option go_package = "go.opentelemetry.io/proto/otlp/profiles/v1development";
 
-// Current OTLP Profiles development version: 1.
+// ProfilesDevelopmentVersion records the OTLP Profiles development versions.
 //
-// Increment this value by one for each incompatible Profiles schema change.
+// This enum MUST NOT be used as a message field. It exposes the development
+// versions in generated code so implementations and tests can track the
+// current version. The highest numeric value is the current version.
+//
+// For each incompatible Profiles schema change, append a new value
+// PROFILES_DEVELOPMENT_VERSION_<N> = <N> where <N> is the previous highest
+// value plus one. Existing values MUST NOT be modified or removed.
+//
+// This enum is temporary and MUST be removed when switching from
+// v1development to v1.
 // See docs/specification.md#profiles-development-version.
+//
+// Status: [Alpha]
+//
+// [Since next]
+enum ProfilesDevelopmentVersion {
+  // Default zero value required by proto3. MUST NOT be used as a version.
+  //
+  // [Since next]
+  PROFILES_DEVELOPMENT_VERSION_UNSPECIFIED = 0;
+
+  // Initial OTLP Profiles development version.
+  //
+  // [Since next]
+  PROFILES_DEVELOPMENT_VERSION_1 = 1;
+}
 
 //                Relationships Diagram
 //
