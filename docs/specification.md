@@ -745,6 +745,10 @@ This enum MUST NOT be used in any Protobuf message; it exposes the development
 versions in generated code so implementations can track the current version.
 The highest numeric value in `ProfilesDevelopmentVersion` is the current
 version, and `PROFILES_DEVELOPMENT_VERSION_UNSPECIFIED` (`0`) MUST NOT be used.
+Implementations MUST NOT dynamically derive their sent or accepted version from
+the highest value in `ProfilesDevelopmentVersion`; they MUST explicitly declare
+the version(s) they implement and may compare against the enum in tests to
+detect version bumps.
 
 For each incompatible Profiles schema change, a new value
 `PROFILES_DEVELOPMENT_VERSION_<N> = <N>` MUST be appended to

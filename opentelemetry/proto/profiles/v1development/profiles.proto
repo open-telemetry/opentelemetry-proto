@@ -46,6 +46,9 @@ option go_package = "go.opentelemetry.io/proto/otlp/profiles/v1development";
 // This enum MUST NOT be used as a message field. It exposes the development
 // versions in generated code so implementations and tests can track the
 // current version. The highest numeric value is the current version.
+// Implementations MUST NOT derive their sent or accepted version dynamically
+// from the highest value; declare the implemented version explicitly and
+// compare against this enum in tests.
 //
 // For each incompatible Profiles schema change, append a new value
 // PROFILES_DEVELOPMENT_VERSION_<N> = <N> where <N> is the previous highest
