@@ -207,7 +207,7 @@ message ProfilesDictionary {
   // the original source(s) may be included for reference, particularly if the conversion may be lossy.
   // original_payload_table[0] MUST be the zero value (OriginalPayload{}) and present.
   //
-  // [Since v1.12.0]
+  // [Since v1.13.0]
   repeated OriginalPayload original_payload_table = 8;
 }
 
@@ -409,7 +409,7 @@ message Profile {
 
   // during [Alpha] the proto used 'string original_payload_format = 9' and 'bytes original_payload = 10'
   // These are replaced by original_payload_indices.
-  // [Since v1.12.0]
+  // [Since v1.13.0]
   reserved 9, 10; // do not reuse.
   reserved "original_payload_format", "original_payload"; // do not reuse.
 
@@ -428,7 +428,7 @@ message Profile {
   // reexport the data without loss. Because the original data can be large,
   // its inclusion is optional.
   //
-  // [Since v1.12.0]
+  // [Since v1.13.0]
   repeated int32 original_payload_indices = 12;
 }
 
@@ -692,21 +692,21 @@ message KeyValueAndUnit {
 //
 // Status: [Alpha]
 //
-// [Since v1.12.0]
+// [Since v1.13.0]
 message OriginalPayload {
   // The file or buffer content
   //
-  // [Since v1.12.0]
+  // [Since v1.13.0]
   bytes content = 1;
   // References to attributes in ProfilesDictionary.attribute_table. [optional]
   // Where the data source is a file, use File Attribute semantic conventions for
   // e.g. file.name and file.extension
   //
-  // [Since v1.12.0]
+  // [Since v1.13.0]
   repeated int32 attribute_indices = 2;
   // The format of content. The known values are defined by the
   // OpenTelemetry specification, e.g. "jfr", "pprof", "linux_perf".
   //
-  // [Since v1.12.0]
+  // [Since v1.13.0]
   int32 format_strindex = 3;
 }
