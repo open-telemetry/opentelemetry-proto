@@ -738,18 +738,27 @@ paths. The version is carried as:
 * The `OTLP-Profiles-Development-Version` request header for OTLP/HTTP.
 
 The version value MUST be a positive base-10 integer without leading zeros.
-Version `1` is the first Profiles development version. The current version is
-documented in
+Version `1` is the first Profiles development version. Development versions are
+recorded in the `ProfilesDevelopmentVersion` enum in
 [`profiles.proto`](../opentelemetry/proto/profiles/v1development/profiles.proto).
+This enum MUST NOT be used in any Protobuf message; it exposes the development
+versions in generated code so implementations can track the current version.
+The highest numeric value in `ProfilesDevelopmentVersion` is the current
+version, and `PROFILES_DEVELOPMENT_VERSION_UNSPECIFIED` (`0`) MUST NOT be used.
+Implementations MUST NOT dynamically derive their sent or accepted version from
+the highest value in `ProfilesDevelopmentVersion`; they MUST explicitly declare
+the version(s) they implement and may compare against the enum in tests to
+detect version bumps.
 
-For each incompatible Profiles schema change, the development version documented
-in [`profiles.proto`](../opentelemetry/proto/profiles/v1development/profiles.proto)
-MUST be incremented by one. A schema change is incompatible if it breaks wire
-compatibility or prevents correct interpretation of requests or responses
-exchanged between implementations using the existing and changed schemas.
-Compatible changes MUST retain the current version.
+For each incompatible Profiles schema change, a new value
+`PROFILES_DEVELOPMENT_VERSION_<N> = <N>` MUST be appended to
+`ProfilesDevelopmentVersion`, where `<N>` is the previous highest value plus
+one. Existing enum values MUST NOT be modified or removed. A schema change is
+incompatible if it breaks wire compatibility or prevents correct interpretation
+of requests or responses exchanged between implementations using the existing
+and changed schemas. Compatible changes MUST retain the current version.
 Between `opentelemetry-proto` releases, the development version may increase
-by more than one, and gaps in the version sequence may occur.
+by more than one, so intermediate versions may not correspond to a release.
 
 A client using development version `1` MAY omit the metadata; a client using any
 later version MUST send it. When sent, the metadata MUST contain exactly one value
@@ -791,8 +800,9 @@ the same telemetry data and MUST drop it.
 Servers that predate this mechanism may ignore the metadata and attempt to
 process a request using an incompatible schema.
 
-The Profiles development version metadata MUST be removed when switching from
-`v1development` to `v1`. The `v1` package and service are introduced at
+The Profiles development version metadata and the `ProfilesDevelopmentVersion`
+enum MUST be removed when switching from `v1development` to `v1`. The `v1`
+package and service are introduced at
 [Release Candidate](https://github.com/open-telemetry/opentelemetry-specification/blob/main/oteps/0232-maturity-of-otel.md#release-candidate).
 Clients and servers MUST NOT use this metadata with the `v1` Profiles service.
 

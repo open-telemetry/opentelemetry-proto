@@ -6,6 +6,8 @@ The full list of changes can be found in the compare view for the respective rel
 
 ### Added
 
+- profiles: add temporary `ProfilesDevelopmentVersion` enum to `profiles.proto` to expose OTLP Profiles development versions in generated code. [#903](https://github.com/open-telemetry/opentelemetry-proto/pull/903)
+
 ### Changed
 
 ### Fixed
