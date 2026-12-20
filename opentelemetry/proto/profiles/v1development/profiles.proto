@@ -100,104 +100,70 @@ option go_package = "go.opentelemetry.io/proto/otlp/profiles/v1development";
 // │     Function     │
 // └──────────────────┘
 
-// ProfilesDictionary contains all the dictionary tables that are shared
-// across the entire ProfilesData message.
+// Dictionary tables shared across a ProfilesData message.
 //
-// The following applies to all fields in this message:
-//
-// - A dictionary is an array of dictionary items. Users of the dictionary
-//   compactly reference the items using the index within the array.
-//
-// - The element at index 0 MUST be the zero value for the dictionary's element
-//   type (e.g. `""` for `string_table`, `Location{}` for `location_table`). This
-//   allows for _index fields pointing into the dictionary to use a 0 pointer
-//   value to indicate 'null' / 'not set'. Unless otherwise defined, a 'zero
-//   value' message value is one with all default field values, so as to
-//   minimize wire encoded size.
-//
-// - There SHOULD NOT be duplicate items in a dictionary. The identity of a
-//   dictionary item is based on its value, recursively as needed. If a particular
-//   implementation does emit duplicate items, it MUST NOT attempt to give them
-//   meaning based on the index or order. A profile processor MAY remove
-//   duplicates and this MUST NOT have any observable effects for consumers.
-//
-// - There SHOULD NOT be orphaned (unreferenced) items in a dictionary. A
-//   profile processor MAY remove ("garbage-collect") orphaned items and this
-//   MUST NOT have any observable effects for consumers.
+// Rules for all tables:
+// - Every referenced index MUST be in bounds (0 <= i < len(table)).
+// - Index 0 MUST exist as a sentinel with the default value (unless noted on
+//   the field). It represents unset/empty and is exempt from entry validity
+//   rules.
+// - Tables SHOULD NOT contain duplicates (recursive value equality). Producers
+//   MUST NOT assign meaning to duplicate order/indices; processors MAY
+//   deduplicate, which MUST NOT have observable effects for consumers.
+// - Tables SHOULD NOT contain unreferenced entries other than index 0;
+//   processors MAY garbage-collect them, which MUST NOT have observable
+//   effects for consumers.
 //
 // Status: [Alpha]
 //
 // [Since v1.7.0]
 message ProfilesDictionary {
-  // Mappings from address ranges to the image/binary/library mapped
-  // into that address range referenced by locations via Location.mapping_index.
-  //
-  // mapping_table[0] MUST be the zero value (Mapping{}) and present.
+  // Mappings referenced by Location.mapping_index.
   //
   // [Since v1.7.0]
   repeated Mapping mapping_table = 1;
 
-  // Locations referenced by samples via Stack.location_indices.
-  //
-  // location_table[0] MUST be the zero value (Location{}) and present.
+  // Locations referenced by Stack.location_indices.
   //
   // [Since v1.7.0]
   repeated Location location_table = 2;
 
-  // Functions referenced by locations via Line.function_index.
-  //
-  // function_table[0] MUST be the zero value (Function{}) and present.
+  // Functions referenced by Line.function_index.
   //
   // [Since v1.7.0]
   repeated Function function_table = 3;
 
-  // Links referenced by samples via Sample.link_index.
+  // Links referenced by Sample.link_index.
   //
-  // link_table[0] MUST be the zero value (Link{}) and present.
-  // Note that whilst Link{trace_id=array[0], span_id=array[0]} and
-  // Link{trace_id=array[16], span_id=array[8]} filled with zero-value bytes
-  // are both appropriate zero/invalid values per the trace.proto:Span definition,
-  // the latter SHOULD be used for link_table[0] for better compatibility with codecs
-  // strictly expecting 16/8 byte array lengths.
+  // For link_table[0], both Link{} (0-byte IDs) and a Link with 16-byte/8-byte
+  // all-zero IDs are valid sentinels; the latter SHOULD be used for
+  // compatibility with codecs expecting fixed 16-byte/8-byte lengths.
   //
   // [Since v1.7.0]
   repeated Link link_table = 4;
 
-  // A common table for strings referenced by various messages.
-  //
-  // string_table[0] MUST be "" and present.
+  // Strings referenced by *_strindex fields.
   //
   // [Since v1.7.0]
   repeated string string_table = 5;
 
-  // A common table for attributes referenced by the Profile, Sample, Mapping
-  // and Location messages, through their attribute_indices field. Each entry is
-  // a key/value pair with an optional unit in UCUM format. Since this is a
-  // dictionary table, multiple entries with the same key MAY be present,
-  // unlike direct attribute tables like Resource.attributes.
-  // However, the referencing attribute_indices fields MUST maintain the key
-  // uniqueness requirement.
+  // Attributes referenced by Profile, Sample, Mapping, and Location. Multiple
+  // entries MAY share a key, but each attribute_indices list MUST NOT
+  // reference multiple entries with the same key.
   //
-  // It's recommended to use attributes for variables with bounded cardinality,
-  // such as categorical variables
-  // (https://en.wikipedia.org/wiki/Categorical_variable). Using an attribute of
-  // a floating point type (e.g., CPU time) in a sample can quickly make every
-  // attribute value unique, defeating the purpose of the dictionary and
-  // impractically increasing the profile size.
+  // Attribute values SHOULD have bounded cardinality (e.g., categorical
+  // variables: https://en.wikipedia.org/wiki/Categorical_variable);
+  // high-cardinality floats (e.g., CPU time) defeat deduplication.
   //
-  // Examples of attributes:
-  //     "user_agent.original": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_2) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/71.0.3578.98 Safari/537.36"
-  //     "com.example.myattribute": true
-  //     "allocation_size": 128 bytes
-  //
-  // attribute_table[0] MUST be the zero value (KeyValueAndUnit{}) and present.
+  // Examples:
+  //   "user_agent.original": "Mozilla/5.0"
+  //   "com.example.myattribute": true
+  //   "allocation_size": 128 bytes
   //
   // [Since v1.7.0]
   repeated KeyValueAndUnit attribute_table = 6;
 
-  // Stacks referenced by samples via Sample.stack_index.
-  //
-  // stack_table[0] MUST be the zero value (Stack{}) and present.
+  // Stacks referenced by Sample.stack_index.
   //
   // [Since v1.8.0]
   repeated Stack stack_table = 7;
