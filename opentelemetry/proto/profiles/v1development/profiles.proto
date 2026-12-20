@@ -262,97 +262,65 @@ message ScopeProfiles {
   string schema_url = 3;
 }
 
-// Profile is a common stacktrace profile format.
+// A profile (derived from pprof with OpenTelemetry extensions); shared tables
+// live in ProfilesData.dictionary.
 //
-// Measurements represented with this format should follow the
-// following conventions:
-//
-// - Consumers SHOULD treat unset optional fields as if they had been
-//   set with their default value. We discourage using the protobuf
-//   presence semantics, even if available in the protobuf generated API.
-//
-// - When possible, measurements SHOULD be stored in "unsampled" form
-//   that is most useful to humans. There should be enough
-//   information present to determine the original sampled values.
-//
-// - The profile is represented as a set of samples, where each sample
-//   references a stack trace which is a list of locations, each belonging
-//   to a mapping.
-//
-// - There is a N->1 relationship from Stack.location_indices entries to
-//   locations. For every Stack.location_indices entry there MUST be a
-//   unique Location with that index.
-//
-// - There is an optional N->1 relationship from locations to
-//   mappings. For every nonzero Location.mapping_id there MUST be a
-//   unique Mapping with that index.
-
-// Represents a complete profile, including sample types, samples, mappings to
-// binaries, stacks, locations, functions, string table, and additional
-// metadata. It modifies and annotates pprof Profile with OpenTelemetry
-// specific fields.
+// Conventions:
+// - Consumers SHOULD treat unset optional fields as default values and avoid
+//   relying on protobuf presence semantics.
+// - Measurements SHOULD be stored in "unsampled" form when possible, while
+//   preserving enough information to recover original sampled values.
 //
 // Status: [Alpha]
 //
 // [Since v1.4.0]
 message Profile {
-  // The type and unit of all Sample.values in this profile.
-  // For a cpu or off-cpu profile this might be:
-  //   ["cpu","nanoseconds"] or ["off_cpu","nanoseconds"]
-  // For a heap profile, this might be:
-  //   ["allocated_objects","count"] or ["allocated_space","bytes"],
+  // Type and unit of Sample.values, e.g., (cpu, nanoseconds),
+  // (off_cpu, nanoseconds), (allocated_objects, count), or
+  // (allocated_space, bytes).
   //
   // [Since v1.4.0]
   ValueType sample_type = 1;
-  // The set of samples recorded in this profile.
+  // Samples recorded in this profile.
   //
   // [Since v1.9.0]
   repeated Sample samples = 2;
-
-  // The following fields 3-12 are informational, do not affect
-  // interpretation of results.
 
   // Start time of the profile, in nanoseconds since the UNIX epoch (UTC).
   //
   // [Since v1.4.0]
   fixed64 time_unix_nano = 3;
-  // Duration of the profile in nanoseconds. For instant profiles like
-  // live heap snapshot, the duration can be zero but it may be preferable
-  // to set time_unix_nano to the process start time and duration_nano to
-  // the relative time when the profile was gathered so that Sample.timestamps_unix_nano
-  // values fall within the profile time range.
+  // Profile duration in nanoseconds. For instant profiles (e.g., live heap
+  // snapshots), this can be 0, though it is often preferable to set
+  // time_unix_nano to process start time and duration_nano to elapsed time
+  // until collection so prior Sample timestamps (e.g., allocation times) fall
+  // within the profile time range.
   //
   // [Since v1.8.0]
   uint64 duration_nano = 4;
-  // The type and the unit of the events between sampled occurrences for
-  // periodic sampling profiles. It can be the same as sample_type or it can be
-  // different depending on the case, for example:
+  // Type and unit of events between sampled occurrences for periodic profiles
+  // (can match or differ from sample_type). [Optional].
+  //
+  // Examples:
   // - sample_type=(cpu, milliseconds), period_type=(cpu, milliseconds),
-  //   period=10 signals that we sample the program every 10 milliseconds and
-  //   capture samples that each represent that sampling distance.
+  //   period=10: sampled every 10 ms; each sample represents that distance.
   // - sample_type=(off_cpu, nanoseconds), period_type=(context_switch, count),
-  //   period=1000 describes a profile where sampling is done every so often in
-  //   terms of context switches, but the recorded metric is the time spent by
-  //   the thread off CPU.
+  //   period=1000: sampled every 1000 context switches; records off-CPU time.
   // - sample_type=(inuse_space, bytes), period_type=(allocated_bytes, bytes),
-  //   period=262144 might represent a heap profile where the recorded sample
-  //   metric is the size of the live heap while the periodic sampling is done
-  //   using the number of cumulatively allocated bytes.
+  //   period=262144: sampled every 262144 allocated bytes; records live heap.
   //
   // [Since v1.8.0]
   ValueType period_type = 5;
-  // The distance between sampled occurrences for periodic sampling profiles.
-  // The value is of the period_type type and unit.
+  // Sampling distance for periodic profiles, using period_type. [Optional].
   //
   // [Since v1.8.0]
   int64 period = 6;
 
-  // A globally unique identifier for a profile. The ID is a 16-byte array. An ID with
-  // all zeroes is considered invalid. It MAY be used for deduplication and signal
-  // correlation purposes. It is acceptable to treat two profiles with different values
-  // in this field as not equal, even if they represented the same object at an earlier
-  // time.
-  // This field is optional; an ID may be assigned to an ID-less profile in a later step.
+  // Globally unique 16-byte profile identifier. [Optional].
+  // Empty means unset; otherwise, all-zero or non-16-byte values are invalid.
+  // MAY be used for deduplication and correlation. An ID MAY be assigned later
+  // to an ID-less profile; profiles with different IDs MAY be treated as
+  // unequal even if originally identical.
   //
   // [Since v1.9.0]
   bytes profile_id = 7;
@@ -364,27 +332,19 @@ message Profile {
   // [Since v1.9.0]
   uint32 dropped_attributes_count = 8;
 
-  // The original payload format. See also original_payload. It MUST be set
-  // together with original_payload or both left unset [optional].
-  //
-  // The allowed values for the format string are defined by the OpenTelemetry
-  // specification. Some examples are "jfr", "pprof", "linux_perf".
-  //
-  // The original_payload MAY be used when converting from a source format (e.g. JFR)
-  // that carries information which cannot be losslessly represented in the
-  // Profiles format. Including the original data allows receivers to store or
-  // reexport the data without loss. Because the original payload can be large,
-  // its inclusion is optional.
+  // Format of original_payload; allowed values are defined by the OpenTelemetry
+  // specification (e.g., "jfr", "pprof", "linux_perf"). [Optional].
+  // MUST be set/unset together with original_payload.
   //
   // [Since v1.9.0]
   string original_payload_format = 9;
-  // The original payload bytes. See also original_payload_format. It MUST be set
-  // together with original_payload_format or both left unset [optional].
+  // Original payload bytes; MAY preserve source data that cannot be losslessly
+  // represented in OTLP Profiles. [Optional]. See original_payload_format.
   //
   // [Since v1.9.0]
   bytes original_payload = 10;
 
-  // References to attributes in attribute_table. [optional]
+  // Indices into ProfilesDictionary.attribute_table. [Optional].
   //
   // [Since v1.9.0]
   repeated int32 attribute_indices = 11;
