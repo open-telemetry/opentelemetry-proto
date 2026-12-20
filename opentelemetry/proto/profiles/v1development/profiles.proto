@@ -437,156 +437,145 @@ message Sample {
   repeated fixed64 timestamps_unix_nano = 5;
 }
 
-// Describes the mapping of a binary in memory, including its address range,
-// file offset, and metadata like build ID
+// Describes a binary mapped into memory, including its address range, file
+// offset, and attributes (e.g., build ID).
 //
 // Status: [Alpha]
 //
 // [Since v1.4.0]
 message Mapping {
-  // Address at which the binary (or DLL) is loaded into memory.
+  // Start address (inclusive) where the binary or shared library is loaded.
   //
   // [Since v1.4.0]
   uint64 memory_start = 1;
-  // The limit of the address range occupied by this mapping.
+  // Limit address (exclusive) of this mapping.
   //
   // [Since v1.4.0]
   uint64 memory_limit = 2;
-  // Offset in the binary that corresponds to the first mapped address.
+  // File offset corresponding to memory_start.
   //
   // [Since v1.4.0]
   uint64 file_offset = 3;
-  // The object this entry is loaded from.  This can be a filename on
-  // disk for the main binary and shared libraries, or a virtual
-  // abstraction like "[vdso]".
+  // Index into ProfilesDictionary.string_table for the mapped object (a file
+  // path or virtual abstraction like "[vdso]").
   //
   // [Since v1.4.0]
-  int32 filename_strindex = 4;  // Index into ProfilesDictionary.string_table.
-  // References to attributes in ProfilesDictionary.attribute_table. [optional]
+  int32 filename_strindex = 4;
+  // Indices into ProfilesDictionary.attribute_table. [Optional].
   //
   // [Since v1.4.0]
   repeated int32 attribute_indices = 5;
 }
 
-// A Stack represents a stack trace as a list of locations (leaf first).
-// For example, the stack trace resulting from the call stack
-// main -> foo -> bar would be encoded into the location_indices list
-// [2, 1, 0] which references the locations in location_table as:
-// [Location{"main"}, Location{"foo"}, Location{"bar"}].
+// Leaf-first stack trace of locations. For example, call stack
+// main -> foo -> bar encodes as location_indices [3, 2, 1] into location_table
+// [Location{}, Location{"main"}, Location{"foo"}, Location{"bar"}].
 //
 // Status: [Alpha]
 //
 // [Since v1.8.0]
 message Stack {
-  // References to locations in ProfilesDictionary.location_table.
-  // The first location is the leaf frame.
+  // Indices into ProfilesDictionary.location_table.
   //
   // [Since v1.8.0]
   repeated int32 location_indices = 1;
 }
 
-// Contains function and line table debug information for a single frame.
+// Describes a single stack frame, including its mapping, address, and
+// symbolized source lines.
 //
 // Status: [Alpha]
 //
 // [Since v1.4.0]
 message Location {
-  // Reference to mapping in ProfilesDictionary.mapping_table.
-  // 0 means unknown or not applicable.
+  // Index into ProfilesDictionary.mapping_table. [Optional].
   //
   // [Since v1.4.0]
   int32 mapping_index = 1;
-  // The instruction address for this location, if available.  It
-  // SHOULD be within [Mapping.memory_start, Mapping.memory_limit]
-  // for the corresponding mapping. A non-leaf address may be in the
-  // middle of a call instruction. It is up to display tools to find
-  // the beginning of the instruction if necessary.
+  // Instruction address for this location. [Optional].
+  // When both mapping_index and address are non-zero, address SHOULD be within
+  // [Mapping.memory_start, Mapping.memory_limit). Non-leaf addresses can point
+  // into the middle of a call instruction; display tools find the instruction
+  // start if needed.
   //
   // [Since v1.4.0]
   uint64 address = 2;
-  // Multiple lines indicate this location has inlined functions,
-  // where the last entry represents the caller into which the
-  // preceding entries were inlined.
-  //
-  // E.g., if memcpy() is inlined into printf:
-  //    lines[0].function_name == "memcpy"
-  //    lines[1].function_name == "printf"
+  // Source lines for this location. [Optional]. Multiple entries indicate
+  // inlined functions, leaf-first (e.g., memcpy inlined into printf:
+  // lines[0] -> Function "memcpy", lines[1] -> Function "printf").
   //
   // [Since v1.9.0]
   repeated Line lines = 3;
-  // References to attributes in ProfilesDictionary.attribute_table. [optional]
+  // Indices into ProfilesDictionary.attribute_table. [Optional].
   //
   // [Since v1.4.0]
   repeated int32 attribute_indices = 4;
 }
 
-// Details a specific line in a source code, linked to a function.
+// A source code location linked to a Function.
 //
 // Status: [Alpha]
 //
 // [Since v1.4.0]
 message Line {
-  // Reference to function in ProfilesDictionary.function_table.
+  // Index into ProfilesDictionary.function_table.
   //
   // [Since v1.4.0]
   int32 function_index = 1;
-  // Line number in source code. 1-based, 0 means unset.
+  // Source line number (1-based; 0 = unset). [Optional].
   //
   // [Since v1.4.0]
   int64 line = 2;
-  // Column number in source code. 1-based, 0 means unset.
+  // Source column number (1-based; 0 = unset). [Optional].
   //
   // [Since v1.4.0]
   int64 column = 3;
 }
 
-// Describes a function, including its human-readable name, system name,
-// source file, and starting line number in the source.  At least one of
-// {name_strindex, system_name_strindex, filename_strindex} MUST be present.
+// Describes a function. Except for function_table[0], at least one of
+// name_strindex, system_name_strindex, or filename_strindex MUST be non-zero.
 //
 // Status: [Alpha]
 //
 // [Since v1.4.0]
 message Function {
-  // The function name. Empty string if not available.
+  // Index into ProfilesDictionary.string_table for the human-readable function
+  // name. [Optional].
   //
   // [Since v1.4.0]
   int32 name_strindex = 1;
-  // Function name, as identified by the system. For instance,
-  // it can be a C++ mangled name. Empty string if not available.
+  // Index into ProfilesDictionary.string_table for the system name (e.g., a
+  // C++ mangled name). [Optional].
   //
   // [Since v1.4.0]
   int32 system_name_strindex = 2;
-  // Source file containing the function. Empty string if not available.
+  // Index into ProfilesDictionary.string_table for the source file. [Optional].
   //
   // [Since v1.4.0]
   int32 filename_strindex = 3;
-  // Line number in source file. 1-based, 0 means unset.
+  // Starting source line number (1-based; 0 = unset). [Optional].
   //
   // [Since v1.4.0]
   int64 start_line = 4;
 }
 
-// A custom 'dictionary native' style of encoding attributes which is more convenient
-// for profiles than opentelemetry.proto.common.v1.KeyValue
-// Specifically, uses the ProfilesDictionary.string_table for keys
-// and allows optional unit information.
+// Dictionary-native alternative to opentelemetry.proto.common.v1.KeyValue;
+// references keys in ProfilesDictionary.string_table with an optional unit.
 //
 // Status: [Alpha]
 //
 // [Since v1.8.0]
 message KeyValueAndUnit {
-  // The index into the string table for the attribute's key.
+  // Index into ProfilesDictionary.string_table for the attribute key.
   //
   // [Since v1.8.0]
   int32 key_strindex  = 1;
-  // The value of the attribute.
+  // Attribute value.
   //
   // [Since v1.8.0]
   opentelemetry.proto.common.v1.AnyValue value = 2;
-  // The index into the string table for the attribute's unit.
-  // zero indicates implicit (by semconv) or non-defined unit.
-  // If present, the unit string SHOULD be in UCUM format.
+  // Index into ProfilesDictionary.string_table for the unit (0 = implicit by
+  // semconv or undefined). [Optional]. When set, SHOULD be in UCUM format.
   //
   // [Since v1.8.0]
   int32 unit_strindex = 3;
