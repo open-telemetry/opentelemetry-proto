@@ -186,13 +186,13 @@ message ProfilesDictionary {
 message ProfilesData {
   // An array of ResourceProfiles.
   // For data coming from an SDK profiler, this array will typically contain one
-  // element. Host-level profilers will usually create one ResourceProfile per
-  // container, as well as one additional ResourceProfile grouping all samples
+  // element. Host-level profilers will usually create one ResourceProfiles per
+  // container, as well as one additional ResourceProfiles grouping all samples
   // from non-containerized processes.
   // Other resource groupings are possible as well and clarified via
   // Resource.attributes and semantic conventions.
   // Tools that visualize profiles SHOULD prefer displaying
-  // resources_profiles[0].scope_profiles[0].profiles[0] by default.
+  // resource_profiles[0].scope_profiles[0].profiles[0] by default.
   //
   // [Since v1.4.0]
   repeated ResourceProfiles resource_profiles = 1;
@@ -202,7 +202,6 @@ message ProfilesData {
   // [Since v1.7.0]
   ProfilesDictionary dictionary = 2;
 }
-
 
 // A collection of ScopeProfiles from a Resource.
 //
